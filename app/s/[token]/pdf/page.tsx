@@ -19,7 +19,7 @@ export default async function SharedPdfPage({ params }: { params: Promise<{ toke
   });
   if (!link || !isShareLinkActive(link) || !link.allowDownload || link.deck.status !== "READY") notFound();
   const accessToken = (await cookies()).get(shareAccessCookieName(token))?.value;
-  if (link.passwordHash && !verifyShareAccessToken(token, accessToken)) return <main><SharePassword token={token} title={link.deck.title} /></main>;
+  if (link.passwordHash && !verifyShareAccessToken(token, link.passwordHash, accessToken)) return <main><SharePassword token={token} title={link.deck.title} /></main>;
   return (
     <main className="export-page">
       <div className="export-toolbar">

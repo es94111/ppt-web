@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Clock, Crosshair, Download, LayoutGrid, LogOut, Maximize2, Monitor, StickyNote, X } from "lucide-react";
 import type { BrandKit } from "@/lib/brand";
@@ -16,12 +16,14 @@ export function Viewer({ deckId, title, slides, exitHref, downloadHref, shareTok
   const [viewMode, setViewMode] = useState<ViewMode>("slide");
   const stageRef = useRef<HTMLDivElement>(null);
   const laserRef = useRef<HTMLDivElement>(null);
-  const startedAt = useRef(Date.now());
+  const startedAt = useRef(0);
   const currentSlide = slides[index];
   const nextSlide = slides[index + 1];
   const currentSlideOrder = currentSlide?.order;
   const viewedSlideOrder = currentSlideOrder;
-  function go(next: number) { setIndex(Math.max(0, Math.min(slides.length - 1, next))); }
+  const go = useCallback((next: number) => {
+    setIndex(Math.max(0, Math.min(slides.length - 1, next)));
+  }, [slides.length]);
   function changeViewMode(mode: ViewMode) {
     setViewMode(mode);
     if (mode === "overview") setLaserEnabled(false);
@@ -45,7 +47,8 @@ export function Viewer({ deckId, title, slides, exitHref, downloadHref, shareTok
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [index, viewMode]);
+  }, [go, index, viewMode]);
+  useEffect(() => { startedAt.current = Date.now(); }, []);
   useEffect(() => {
     if (!presenterOpen) return;
     const tick = () => setElapsedSeconds(Math.floor((Date.now() - startedAt.current) / 1000));
@@ -55,9 +58,8 @@ export function Viewer({ deckId, title, slides, exitHref, downloadHref, shareTok
   }, [presenterOpen]);
   useEffect(() => {
     if (!viewedSlideOrder) return;
-    const controller = new AbortController();
-    void fetch(`/api/decks/${deckId}/view`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slideOrder: viewedSlideOrder, shareToken }), signal: controller.signal }).catch(() => undefined);
-    return () => controller.abort();
+    const endpoint = shareToken ? `/s/${shareToken}/view/${deckId}` : `/api/decks/${deckId}/view`;
+    void fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slideOrder: viewedSlideOrder }), keepalive: true }).catch(() => undefined);
   }, [deckId, viewedSlideOrder, shareToken]);
   useEffect(() => {
     if (!laserEnabled && laserRef.current) laserRef.current.style.opacity = "0";

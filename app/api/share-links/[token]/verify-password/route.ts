@@ -16,7 +16,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!link.passwordHash) return NextResponse.json({ ok: true });
   if (!parsed.success || !(await bcrypt.compare(parsed.data.password, link.passwordHash))) return jsonError("分享密碼錯誤", 403);
   const response = NextResponse.json({ ok: true });
-  // 憑證綁定此分享連結 token，僅供 /s/[token] 使用，不會解鎖簡報自身的密碼閘。
-  response.cookies.set(shareAccessCookieName(token), createShareAccessToken(token), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 2, path: `/s/${token}` });
+  // 憑證綁定此分享連結與目前的密碼，並使用分享頁的 Cookie 路徑。
+  response.cookies.set(shareAccessCookieName(token), createShareAccessToken(token, link.passwordHash), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 2, path: `/s/${token}` });
   return response;
 }

@@ -1,12 +1,12 @@
 {
   "name": "ppt-web",
-  "version": "2.6.5",
+  "version": "2.6.6",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "echo \"Next 16 removed 'next lint'. Add an ESLint flat config (eslint.config.mjs) + eslint/eslint-config-next to enable linting.\"",
+    "lint": "oxlint --deny-warnings",
     "typecheck": "prisma generate && tsc --noEmit",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
@@ -21,6 +21,7 @@
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
     "dompurify": "^3.5.0",
+    "dotenv": "^18.0.10",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.84.0",
@@ -29,6 +30,7 @@
     "next": "^16.4.6",
     "next-auth": "5.0.0-beta.32",
     "pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
@@ -38,8 +40,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "dotenv": "^18.0.10",
-    "prisma": "^7.10.0",
+    "oxlint": "^1.96.0",
     "typescript": "7.0.2",
     "vitest": "^5.1.2"
   },

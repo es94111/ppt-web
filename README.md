@@ -1,6 +1,6 @@
 # SlideForge
 
-![version](https://img.shields.io/badge/version-2.6.4-blue)
+![version](https://img.shields.io/badge/version-2.6.6-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-blue)
 
@@ -43,7 +43,7 @@
 - **Markdown 增強**：支援 Mermaid 圖表、KaTeX 數學式與程式碼高亮，適合技術提案、課程與研究簡報。
 - **精美主題 + 動畫**：用一組安全的版面標籤（`s-*`）做出深色/淺色主題、漸層標題、數據卡、多欄等旗艦級版面；播放時投影片淡入、內容逐項浮現（尊重 reduced-motion）。撰寫說明與範例見 [`docs/examples/`](docs/examples/)。
 - **上傳匯入**：上傳 `.md` Markdown 檔即可匯入成可編輯簡報；也支援上傳 `.pptx`，系統會自動解析投影片內容（標題、條列、表格、講者備註）轉為可編輯 Markdown。
-- **PDF 匯出**：擁有者/Admin 可開啟列印最佳化的 PDF 匯出頁，將每張投影片以 16:9 橫向頁面另存為 PDF。
+- **PDF 匯出**：擁有者、管理員及有編輯權限的協作者可開啟工作區的 PDF 匯出頁，將每張投影片以 16:9 橫向頁面另存為 PDF。
 - **公開藝廊（首頁）**：首頁 `/` 即公開簡報藝廊，可瀏覽全站公開簡報，支援關鍵字搜尋與最新／最熱門排序（舊路徑 `/explore` 自動轉址至首頁）。
 - **標籤、分類、作者頁與收藏**：公開藝廊可依標籤/分類篩選，作者頁彙整個人公開簡報，登入者可收藏公開簡報。
 - **分享連結管理 + 成效分析**：每份簡報可建立多組分享連結，設定到期時間、分享密碼、是否允許 PDF 下載，並可隨時撤銷；每組連結會顯示觀看次數、唯一訪客、完成率與流失頁。
@@ -106,7 +106,7 @@ ppt-web/
 
 ## 本機開發
 
-**前置需求**：Node.js 20+（建議 22）、PostgreSQL 14+、npm。
+**前置需求**：Node.js 26（與 CI 和 Docker 一致）、PostgreSQL 14+、npm。
 
 ```bash
 # 1. 取得環境變數範本並填寫
@@ -173,7 +173,7 @@ Google OAuth 的 Authorized redirect URI 則設為 `https://ppt.shao.one/api/aut
 | `npm run dev` | 開發伺服器 |
 | `npm run build` | 正式建置（先 `prisma generate` 再 `next build`，standalone 輸出） |
 | `npm start` | 啟動正式建置 |
-| `npm run lint` | 提示訊息（Next 16 已移除 `next lint`；如需 lint 請自行加上 ESLint flat config） |
+| `npm run lint` | 使用 Oxlint 檢查 TypeScript、React、Next.js 與表單無障礙規則 |
 | `npm run typecheck` | 型別檢查 |
 | `npm test` | Vitest 測試 |
 | `npm run db:push` | 將 schema 套用到資料庫 |
@@ -211,7 +211,7 @@ docker run -d -p 3000:3000 \
 
 ## CI/CD
 
-`.github/workflows/docker-publish.yml`：push 到 `main` 或推送 `v*.*.*` tag 時，自動建置 Docker image 並**同時推送至 Docker Hub 與 GHCR**。
+傳入 `main` 的 PR 會執行 lint、型別檢查、測試及密鑰掃描，再建置映像並交由 Trivy 掃描。推送 `main` 或 `v*.*.*` tag 時，會把通過掃描的映像發布至 Docker Hub 與 GHCR，並保留建置來源證明。
 
 - 分支推送產生 `latest`、`main`、`sha-<commit>` 等 image tag。
 - 版本 tag（如 `v1.0.0`）額外產生 `1.0.0`、`1.0` 語意化 tag。

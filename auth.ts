@@ -62,13 +62,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (existing) return existing.isActive;
       return canCreatePublicAccount();
     },
-    async jwt({ token, user, trigger }) {
-      if (user) { token.id = user.id; token.role = user.role ?? "GUEST"; token.isActive = user.isActive ?? true; }
-      if (trigger === "update" || !token.role) {
-        const fresh = await db.user.findUnique({ where: { id: token.sub! }, select: { role: true, isActive: true } });
-        if (fresh) { token.role = fresh.role; token.isActive = fresh.isActive; }
-      }
-      return token;
+    async jwt({ token, user }) {
+      const id = user?.id ?? (typeof token.id === "string" ? token.id : token.sub);
+      if (!id) return null;
+
+      // An existing session must reflect administrative role and status changes.
+      const fresh = await db.user.findUnique({ where: { id }, select: { role: true, isActive: true } });
+      if (!fresh?.isActive) return null;
+      return { ...token, id, role: fresh.role, isActive: fresh.isActive };
     },
     session({ session, token }) {
       session.user.id = String(token.id ?? token.sub);

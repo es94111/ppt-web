@@ -28,9 +28,9 @@ export function SettingsForm({ name, email, role, googleEnabled, googleLinked }:
 
   return <div style={{ maxWidth: 560 }}>
     <form className="card" onSubmit={submit}>
-      <div className="field"><label>顯示名稱</label><input className="input" name="name" defaultValue={name} required maxLength={80} /></div>
-      <div className="field"><label>Email</label><input className="input" value={email} disabled /></div>
-      <div className="field"><label>角色</label><input className="input" value={role} disabled /></div>
+      <div className="field"><label htmlFor="settings-name">顯示名稱</label><input id="settings-name" className="input" name="name" defaultValue={name} required maxLength={80} /></div>
+      <div className="field"><label htmlFor="settings-email">Email</label><input id="settings-email" className="input" value={email} disabled /></div>
+      <div className="field"><label htmlFor="settings-role">角色</label><input id="settings-role" className="input" value={role} disabled /></div>
       {message && <p className={message === "已儲存" ? "success" : "error"}>{message}</p>}
       <button className="btn">儲存設定</button>
     </form>

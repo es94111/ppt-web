@@ -1,5 +1,5 @@
 "use client";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { UserPlus, X } from "lucide-react";
 
 type Collaborator = { id: string; role: "VIEWER" | "COMMENTER" | "EDITOR"; user: { name: string | null; email: string } };
@@ -7,14 +7,24 @@ type Collaborator = { id: string; role: "VIEWER" | "COMMENTER" | "EDITOR"; user:
 export function CollaboratorManager({ deckId }: { deckId: string }) {
   const [items, setItems] = useState<Collaborator[]>([]);
   const [message, setMessage] = useState("");
-  async function load() {
-    const response = await fetch(`/api/decks/${deckId}/collaborators`);
-    if (response.ok) setItems(await response.json());
-  }
-  useEffect(() => { void load(); }, []);
+  const load = useCallback((signal?: AbortSignal) => (
+    fetch(`/api/decks/${deckId}/collaborators`, { signal }).then(async (response) => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!signal?.aborted) setItems(data);
+    })
+  ), [deckId]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).catch(() => {
+      if (!controller.signal.aborted) setMessage("載入協作者失敗");
+    });
+    return () => controller.abort();
+  }, [load]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const response = await fetch(`/api/decks/${deckId}/collaborators`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -24,7 +34,7 @@ export function CollaboratorManager({ deckId }: { deckId: string }) {
       setMessage((await response.json().catch(() => ({}))).error || "加入失敗");
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     setMessage("已更新協作者");
     await load();
   }

@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { brandKitFromDeck } from "@/lib/brand";
+import { canEditDeck, canManageDeck, canWriteDecks } from "@/lib/deck-access";
 import { Editor } from "@/components/Editor";
 import { joinSlidesToMarkdown } from "@/lib/slides";
 import "@/app/editor.css";
@@ -11,12 +12,11 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   const session = await auth();
   if (!session?.user) redirect("/login");
   const { id } = await params;
+  if (!canWriteDecks(session.user.role)) redirect(`/d/${id}`);
   const deck = await db.deck.findUnique({ where: { id }, include: { slides: { orderBy: { order: "asc" } }, collaborators: { where: { userId: session.user.id }, select: { role: true } }, tags: { include: { tag: true } } } });
   if (!deck) notFound();
-  const canEdit = session.user.role === "ADMIN" || deck.ownerId === session.user.id || deck.collaborators[0]?.role === "EDITOR";
-  const canManage = session.user.role === "ADMIN" || deck.ownerId === session.user.id;
-  if (!canEdit) redirect("/dashboard");
-  if (session.user.role === "GUEST") redirect(`/d/${id}`);
+  if (!canEditDeck(session.user, deck, deck.collaborators[0]?.role)) redirect("/dashboard");
+  const canManage = canManageDeck(session.user, deck);
   const initialMarkdown = joinSlidesToMarkdown(deck.slides);
   return (
     <main>

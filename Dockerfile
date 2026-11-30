@@ -9,6 +9,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci
+# Resolve Prisma's native schema engine while the build has network access.
+RUN CHECKPOINT_DISABLE=1 ./node_modules/.bin/prisma --version
 
 # ---- Builder ----
 FROM node:26-bookworm-slim AS builder
@@ -26,6 +28,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run typecheck
 RUN npm run build
 
+# ---- Production dependencies ----
+FROM builder AS production-deps
+# The build has already generated Prisma Client. Prune development tools
+# without fetching packages or rerunning lifecycle scripts.
+RUN --network=none npm prune --omit=dev --ignore-scripts --offline --no-audit
+
 # ---- Runner ----
 FROM node:26-bookworm-slim AS runner
 # Apply available Debian security updates to packages inherited from the base image.
@@ -42,6 +50,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV CHECKPOINT_DISABLE=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
@@ -54,21 +63,24 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
-# Ship the Prisma CLI, schema and config so startup can apply committed migrations.
+# Ship runtime dependencies including the Prisma CLI for startup migrations.
 # Prisma 7 reads the datasource URL from prisma.config.ts (no longer from schema).
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --from=production-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
-# `typescript` is a devDependency needed only for build-time type-checking; its
-# per-platform native compiler binary bundles a Go toolchain that trails upstream
-# CVE fixes. Prisma's CLI treats `typescript` as an optional peer dep (used only
-# to load .ts config/schema files, with its own fallback otherwise), so dropping
-# it post-build doesn't affect `prisma migrate deploy`. Keeps the container scan clean.
+# Prisma declares TypeScript as an optional peer, so it can survive npm prune.
+# The native compiler is only needed for type-checking and bundles a Go runtime.
 RUN rm -rf ./node_modules/typescript ./node_modules/@typescript \
   ./node_modules/.bin/tsc ./node_modules/.bin/tsserver
 
 USER nextjs
+# Check the packaged engine and client, and catch development tools in the final image.
+RUN --network=none ./node_modules/.bin/prisma --version \
+  && node -e 'require("@prisma/client")' \
+  && test ! -e node_modules/typescript \
+  && test ! -e node_modules/oxlint \
+  && test ! -e node_modules/vitest
 EXPOSE 3000
 
 CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node server.js"]

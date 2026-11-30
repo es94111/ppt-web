@@ -1,5 +1,5 @@
 "use client";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, MessageSquarePlus, RotateCcw } from "lucide-react";
 
 type SlideOption = { id: string; order: number };
@@ -9,14 +9,24 @@ export function CommentReview({ deckId, slides }: { deckId: string; slides: Slid
   const [comments, setComments] = useState<Comment[]>([]);
   const [message, setMessage] = useState("");
   const orderedSlides = useMemo(() => [...slides].sort((a, b) => a.order - b.order), [slides]);
-  async function load() {
-    const response = await fetch(`/api/decks/${deckId}/comments`);
-    if (response.ok) setComments(await response.json());
-  }
-  useEffect(() => { void load(); }, []);
+  const load = useCallback((signal?: AbortSignal) => (
+    fetch(`/api/decks/${deckId}/comments`, { signal }).then(async (response) => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!signal?.aborted) setComments(data);
+    })
+  ), [deckId]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).catch(() => {
+      if (!controller.signal.aborted) setMessage("無法載入留言");
+    });
+    return () => controller.abort();
+  }, [load]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const response = await fetch(`/api/decks/${deckId}/comments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -26,7 +36,7 @@ export function CommentReview({ deckId, slides }: { deckId: string; slides: Slid
       setMessage((await response.json().catch(() => ({}))).error || "留言失敗");
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     setMessage("");
     await load();
   }
@@ -36,8 +46,8 @@ export function CommentReview({ deckId, slides }: { deckId: string; slides: Slid
   }
   return <div className="manager-stack">
     <form className="manager-form" onSubmit={submit}>
-      <div className="field"><label>投影片</label><select className="input" name="slideId">{orderedSlides.map((slide) => <option key={slide.id} value={slide.id}>第 {slide.order} 頁</option>)}</select></div>
-      <div className="field"><label>留言</label><textarea className="input" name="body" maxLength={2000} required placeholder="留下修改建議或審閱意見" /></div>
+      <div className="field"><label htmlFor="comment-slide">投影片</label><select id="comment-slide" className="input" name="slideId">{orderedSlides.map((slide) => <option key={slide.id} value={slide.id}>第 {slide.order} 頁</option>)}</select></div>
+      <div className="field"><label htmlFor="comment-body">留言</label><textarea id="comment-body" className="input" name="body" maxLength={2000} required placeholder="留下修改建議或審閱意見" /></div>
       <button className="btn small"><MessageSquarePlus size={15} />新增留言</button>
       {message && <p className="error">{message}</p>}
     </form>

@@ -116,8 +116,9 @@ tbody tr:hover td{background:var(--bg-2)}
 .empty h3{margin:14px 0 6px}
 
 /* 彈窗 */
-.modal-backdrop{position:fixed;inset:0;background:rgba(14,13,28,.5);backdrop-filter:blur(3px);z-index:50;display:grid;place-items:center;padding:16px}
 .modal{background:var(--panel);border-radius:var(--r-lg);width:min(480px,100%);padding:26px;box-shadow:var(--sh-lg);animation:modal-in .2s var(--ease)}
+dialog.modal{margin:auto;border:0;color:inherit;max-width:calc(100% - 32px);max-height:calc(100% - 32px);overflow:auto}
+dialog.modal::backdrop{background:rgba(14,13,28,.5);backdrop-filter:blur(3px)}
 @keyframes modal-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 
 @media(max-width:850px){.hero{grid-template-columns:1fr;padding-top:60px}.hero-card{display:none}.grid{grid-template-columns:repeat(2,1fr)}.nav-links .hide-mobile{display:none}}

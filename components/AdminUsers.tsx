@@ -50,10 +50,10 @@ export function AdminUsers({ users, currentId }: { users: User[]; currentId: str
     <thead><tr><th>使用者</th><th>角色</th><th>狀態</th><th>註冊時間</th><th>操作</th></tr></thead>
     <tbody>{users.map((user) => <tr key={user.id}>
       <td><strong>{user.name || "未命名"}</strong><br /><span className="muted">{user.email}</span></td>
-      <td><select className="input" value={user.role} onChange={(event) => role(user.id, event.target.value)}><option value="ADMIN">Admin</option><option value="USER">User</option><option value="GUEST">Guest</option></select></td>
+      <td><select className="input" aria-label={`${user.name || user.email}的角色`} value={user.role} onChange={(event) => role(user.id, event.target.value)}><option value="ADMIN">Admin</option><option value="USER">User</option><option value="GUEST">Guest</option></select></td>
       <td><span className={`badge ${user.role}`}>{user.isActive ? "有效" : "停用"}</span></td>
       <td>{new Date(user.createdAt).toLocaleDateString("zh-TW")}</td>
-      <td><div className="actions">
+      <td aria-label={`${user.name || user.email}的管理操作`}><div className="actions">
         <button className="btn secondary small" disabled={user.id === currentId} onClick={() => status(user.id, !user.isActive)}>{user.isActive ? "停用" : "啟用"}</button>
         <button className="btn secondary small" disabled={user.id === currentId || deletingId === user.id} onClick={() => remove(user)}><Trash2 size={14} />{deletingId === user.id ? "刪除中…" : "刪除"}</button>
       </div></td>
