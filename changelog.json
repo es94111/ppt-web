@@ -1,6 +1,18 @@
 {
-  "currentVersion": "2.6.4",
+  "currentVersion": "2.6.5",
   "releases": [
+    {
+      "version": "2.6.5",
+      "date": "2026-11-30",
+      "title": "修補網站與容器依賴的已知資安漏洞",
+      "type": "fixed",
+      "changes": [
+        {
+          "tag": "fixed",
+          "text": "更新簡報頁面、公式和圖表使用的元件，修補已知漏洞，改善使用者在網站上開啟和閱讀簡報時的安全性。"
+        }
+      ]
+    },
     {
       "version": "2.6.4",
       "date": "2026-08-10",

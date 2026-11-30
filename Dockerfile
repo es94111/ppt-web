@@ -28,8 +28,10 @@ RUN npm run build
 
 # ---- Runner ----
 FROM node:26-bookworm-slim AS runner
+# Apply available Debian security updates to packages inherited from the base image.
 # Prisma needs libssl at engine load time.
-RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+RUN apt-get update && apt-get upgrade -y \
+  && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
 # The production image only runs `node`; npm/npx/corepack are unused here and
 # ship their own bundled, periodically-vulnerable dependencies (undici, tar, …).
