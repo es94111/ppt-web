@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { brandKitFromDeck } from "@/lib/brand";
+import { canEditDeck, canWriteDecks } from "@/lib/deck-access";
 import { PrintButton } from "@/components/PrintButton";
 import { SlideView } from "@/components/SlideView";
 import "@/app/export.css";
@@ -13,10 +14,10 @@ export default async function PdfExportPage({ params }: { params: Promise<{ id: 
   const session = await auth();
   if (!session?.user) redirect("/login");
   const { id } = await params;
+  if (!canWriteDecks(session.user.role)) redirect(`/d/${id}`);
   const deck = await db.deck.findUnique({ where: { id }, include: { slides: { orderBy: { order: "asc" } }, collaborators: { where: { userId: session.user.id }, select: { role: true } } } });
   if (!deck) notFound();
-  if (session.user.role !== "ADMIN" && deck.ownerId !== session.user.id && !deck.collaborators.length) redirect("/dashboard");
-  if (session.user.role === "GUEST") redirect(`/d/${id}`);
+  if (!canEditDeck(session.user, deck, deck.collaborators[0]?.role)) redirect("/dashboard");
 
   return (
     <main className="export-page">

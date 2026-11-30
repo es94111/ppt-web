@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getOwnedDeck, jsonError, requireUser } from "@/lib/http";
+import { getManagedDeck, jsonError, requireUser } from "@/lib/http";
 import { collaboratorSchema } from "@/lib/schemas";
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   if (!user) return jsonError("請先登入", 401);
   const { id } = await params;
-  const access = await getOwnedDeck(id, user);
+  const access = await getManagedDeck(id, user);
   if (access.error) return access.error;
   const collaborators = await db.deckCollaborator.findMany({
     where: { deckId: id },
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const user = await requireUser();
   if (!user) return jsonError("請先登入", 401);
   const { id } = await params;
-  const access = await getOwnedDeck(id, user);
+  const access = await getManagedDeck(id, user);
   if (access.error) return access.error;
   const parsed = collaboratorSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("協作者資料不正確", 400, parsed.error.flatten());

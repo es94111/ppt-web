@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { BarChart3, Eye, FileDown, History, LayoutTemplate, MessageSquare, Palette, Pencil, Play, RotateCcw, Settings2, Share2, Users, WandSparkles, X } from "lucide-react";
 import { normalizeBrandKit, type BrandKit } from "@/lib/brand";
 import { SlideView } from "./SlideView";
+import { Modal } from "./Modal";
 import { AIAssistant } from "./AIAssistant";
 import { BrandKitManager } from "./BrandKitManager";
 import { CollaboratorManager } from "./CollaboratorManager";
@@ -193,7 +194,7 @@ export function Editor({ deck }: { deck: Deck }) {
         <button className="btn secondary small" onClick={() => setShowComments(true)}><MessageSquare size={15} />留言</button>
         <button className="btn secondary small" onClick={openRevisions}><History size={15} />歷史</button>
         <button className="btn secondary small" onClick={() => setShowSettings(true)}><Settings2 size={15} />設定</button>
-        <a className="btn secondary small" href={`/decks/${deck.id}/logs`}><BarChart3 size={15} />分析</a>
+        {deck.canManage && <a className="btn secondary small" href={`/decks/${deck.id}/logs`}><BarChart3 size={15} />分析</a>}
         <a className="btn secondary small" href={`/decks/${deck.id}/export/pdf`} target="_blank"><FileDown size={15} />PDF</a>
         <button className="btn secondary small mobile-preview-toggle" onClick={() => setMobileMode((m) => m === "edit" ? "preview" : "edit")}>{mobileMode === "edit" ? <Eye size={15} /> : <Pencil size={15} />}{mobileMode === "edit" ? "預覽" : "編輯"}</button>
         <a className="btn small" href={`/d/${deck.id}`}><Play size={15} />播放</a>
@@ -221,117 +222,101 @@ export function Editor({ deck }: { deck: Deck }) {
       </div>
 
       {showSettings && (
-        <div className="modal-backdrop" onMouseDown={() => setShowSettings(false)}>
-          <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>簡報設定</h2><button className="icon-btn" onClick={() => setShowSettings(false)}><X size={18} /></button></div>
-            <form action={saveSettings}>
-              <div className="field"><label>標題</label><input className="input" name="title" defaultValue={deck.title} maxLength={150} required /></div>
-              <div className="field"><label>描述</label><textarea className="input" name="description" defaultValue={deck.description ?? ""} maxLength={1000} /></div>
-              <div className="field"><label>標籤</label><input className="input" name="tags" defaultValue={deck.tags.join(", ")} maxLength={260} placeholder="用逗號分隔，例如 SaaS, Q3, 教學" /></div>
-              {/* 分類、可見性與密碼屬於分享／管理設定，僅擁有者可調整 */}
-              {deck.canManage && <>
-                <div className="field"><label>分類</label><input className="input" name="category" defaultValue={deck.category ?? ""} maxLength={40} placeholder="例如：產品提案、教育課程" /></div>
-                <div className="field"><label>可見性</label>
-                  <select className="input" name="visibility" value={settingsVisibility} onChange={(e) => setSettingsVisibility(e.target.value)}>
-                    <option value="PRIVATE">私人</option>
-                    <option value="AUTHENTICATED">限登入觀看</option>
-                    <option value="PUBLIC">公開</option>
-                    <option value="UNLISTED">不公開列表</option>
-                  </select>
-                </div>
-                {settingsVisibility === "PUBLIC" && <div className="field">
-                  <label>{deck.hasPassword ? "更換密碼（留空則保留目前密碼）" : "公開簡報密碼（選填）"}</label>
-                  <input className="input" name="password" type="password" minLength={10} autoComplete="new-password" />
-                  <small className="muted">設定密碼後，簡報仍會出現在公開列表，但訪客必須先輸入密碼。</small>
-                  {deck.hasPassword && <label><input name="removePassword" type="checkbox" /> 移除密碼保護</label>}
-                </div>}
-              </>}
-              <div className="actions"><button className="btn small">儲存設定</button></div>
-            </form>
-          </div>
-        </div>
+        <Modal labelledBy="editor-settings-heading" onDismiss={() => setShowSettings(false)}>
+          <div className="modal-head"><h2 id="editor-settings-heading">簡報設定</h2><button className="icon-btn" aria-label="關閉簡報設定" onClick={() => setShowSettings(false)}><X size={18} /></button></div>
+          <form action={saveSettings}>
+            <div className="field"><label htmlFor="deck-title">標題</label><input id="deck-title" className="input" name="title" defaultValue={deck.title} maxLength={150} required /></div>
+            <div className="field"><label htmlFor="deck-description">描述</label><textarea id="deck-description" className="input" name="description" defaultValue={deck.description ?? ""} maxLength={1000} /></div>
+            <div className="field"><label htmlFor="deck-tags">標籤</label><input id="deck-tags" className="input" name="tags" defaultValue={deck.tags.join(", ")} maxLength={260} placeholder="用逗號分隔，例如 SaaS, Q3, 教學" /></div>
+            {/* 分類、可見性與密碼屬於分享／管理設定，僅擁有者可調整 */}
+            {deck.canManage && <>
+              <div className="field"><label htmlFor="deck-category">分類</label><input id="deck-category" className="input" name="category" defaultValue={deck.category ?? ""} maxLength={40} placeholder="例如：產品提案、教育課程" /></div>
+              <div className="field"><label htmlFor="deck-visibility">可見性</label>
+                <select id="deck-visibility" className="input" name="visibility" value={settingsVisibility} onChange={(e) => setSettingsVisibility(e.target.value)}>
+                  <option value="PRIVATE">私人</option>
+                  <option value="AUTHENTICATED">限登入觀看</option>
+                  <option value="PUBLIC">公開</option>
+                  <option value="UNLISTED">不公開列表</option>
+                </select>
+              </div>
+              {settingsVisibility === "PUBLIC" && <div className="field">
+                <label htmlFor="deck-password">{deck.hasPassword ? "更換密碼（留空則保留目前密碼）" : "公開簡報密碼（選填）"}</label>
+                <input id="deck-password" className="input" name="password" type="password" minLength={10} autoComplete="new-password" />
+                <small className="muted">設定密碼後，簡報仍會出現在公開列表，但訪客必須先輸入密碼。</small>
+                {deck.hasPassword && <label><input name="removePassword" type="checkbox" /> 移除密碼保護</label>}
+              </div>}
+            </>}
+            <div className="actions"><button className="btn small">儲存設定</button></div>
+          </form>
+        </Modal>
       )}
 
       {showAI && (
-        <div className="modal-backdrop" onMouseDown={() => setShowAI(false)}>
-          <div className="modal modal-ai" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>AI 簡報助理</h2><button className="icon-btn" onClick={() => setShowAI(false)}><X size={18} /></button></div>
-            <AIAssistant deckId={deck.id} markdown={md} getSelectedText={getSelectedText} onApply={applyAiText} />
-          </div>
-        </div>
+        <Modal labelledBy="editor-ai-heading" className="modal-ai" onDismiss={() => setShowAI(false)}>
+          <div className="modal-head"><h2 id="editor-ai-heading">AI 簡報助理</h2><button className="icon-btn" aria-label="關閉AI 簡報助理" onClick={() => setShowAI(false)}><X size={18} /></button></div>
+          <AIAssistant deckId={deck.id} markdown={md} getSelectedText={getSelectedText} onApply={applyAiText} />
+        </Modal>
       )}
 
       {showBrand && (
-        <div className="modal-backdrop" onMouseDown={() => setShowBrand(false)}>
-          <div className="modal modal-wide" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>品牌套件</h2><button className="icon-btn" onClick={() => setShowBrand(false)}><X size={18} /></button></div>
-            <BrandKitManager brandKit={brandKit} onSave={saveBrand} />
-          </div>
-        </div>
+        <Modal labelledBy="editor-brand-heading" className="modal-wide" onDismiss={() => setShowBrand(false)}>
+          <div className="modal-head"><h2 id="editor-brand-heading">品牌套件</h2><button className="icon-btn" aria-label="關閉品牌套件" onClick={() => setShowBrand(false)}><X size={18} /></button></div>
+          <BrandKitManager brandKit={brandKit} onSave={saveBrand} />
+        </Modal>
       )}
 
       {showTemplates && (
-        <div className="modal-backdrop" onMouseDown={() => setShowTemplates(false)}>
-          <div className="modal modal-wide" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>插入版型</h2><button className="icon-btn" onClick={() => setShowTemplates(false)}><X size={18} /></button></div>
-            <div className="template-grid">
-              {slideTemplates.map((template) => (
-                <button className="template-tile" key={template.id} onClick={() => insertTemplate(template.markdown)}>
-                  <strong>{template.name}</strong>
-                  <span>{template.description}</span>
-                </button>
-              ))}
-            </div>
+        <Modal labelledBy="editor-templates-heading" className="modal-wide" onDismiss={() => setShowTemplates(false)}>
+          <div className="modal-head"><h2 id="editor-templates-heading">插入版型</h2><button className="icon-btn" aria-label="關閉插入版型" onClick={() => setShowTemplates(false)}><X size={18} /></button></div>
+          <div className="template-grid">
+            {slideTemplates.map((template) => (
+              <button className="template-tile" key={template.id} onClick={() => insertTemplate(template.markdown)}>
+                <strong>{template.name}</strong>
+                <span>{template.description}</span>
+              </button>
+            ))}
           </div>
-        </div>
+        </Modal>
       )}
 
       {showShare && (
-        <div className="modal-backdrop" onMouseDown={() => setShowShare(false)}>
-          <div className="modal modal-wide" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>分享連結</h2><button className="icon-btn" onClick={() => setShowShare(false)}><X size={18} /></button></div>
-            <ShareLinkManager deckId={deck.id} />
-          </div>
-        </div>
+        <Modal labelledBy="editor-share-heading" className="modal-wide" onDismiss={() => setShowShare(false)}>
+          <div className="modal-head"><h2 id="editor-share-heading">分享連結</h2><button className="icon-btn" aria-label="關閉分享連結" onClick={() => setShowShare(false)}><X size={18} /></button></div>
+          <ShareLinkManager deckId={deck.id} />
+        </Modal>
       )}
 
       {showCollaborators && (
-        <div className="modal-backdrop" onMouseDown={() => setShowCollaborators(false)}>
-          <div className="modal modal-wide" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>協作者</h2><button className="icon-btn" onClick={() => setShowCollaborators(false)}><X size={18} /></button></div>
-            <CollaboratorManager deckId={deck.id} />
-          </div>
-        </div>
+        <Modal labelledBy="editor-collaborators-heading" className="modal-wide" onDismiss={() => setShowCollaborators(false)}>
+          <div className="modal-head"><h2 id="editor-collaborators-heading">協作者</h2><button className="icon-btn" aria-label="關閉協作者" onClick={() => setShowCollaborators(false)}><X size={18} /></button></div>
+          <CollaboratorManager deckId={deck.id} />
+        </Modal>
       )}
 
       {showComments && (
-        <div className="modal-backdrop" onMouseDown={() => setShowComments(false)}>
-          <div className="modal modal-wide" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>留言審閱</h2><button className="icon-btn" onClick={() => setShowComments(false)}><X size={18} /></button></div>
-            <CommentReview deckId={deck.id} slides={deck.slides} />
-          </div>
-        </div>
+        <Modal labelledBy="editor-comments-heading" className="modal-wide" onDismiss={() => setShowComments(false)}>
+          <div className="modal-head"><h2 id="editor-comments-heading">留言審閱</h2><button className="icon-btn" aria-label="關閉留言審閱" onClick={() => setShowComments(false)}><X size={18} /></button></div>
+          <CommentReview deckId={deck.id} slides={deck.slides} />
+        </Modal>
       )}
 
       {showRevisions && (
-        <div className="modal-backdrop" onMouseDown={() => setShowRevisions(false)}>
-          <div className="modal modal-wide" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h2>版本歷史</h2><button className="icon-btn" onClick={() => setShowRevisions(false)}><X size={18} /></button></div>
-            {revisionState && <p className={revisionState.includes("失敗") || revisionState.includes("無法") ? "error" : "muted"}>{revisionState}</p>}
-            {!revisionState && !revisions.length && <div className="empty compact">尚未建立版本快照。持續編輯一段時間後會自動保存。</div>}
-            <div className="revision-list">
-              {revisions.map((revision) => (
-                <article className="revision-item" key={revision.id}>
-                  <div>
-                    <strong>{new Date(revision.createdAt).toLocaleString("zh-TW")}</strong>
-                    <p className="muted">{revision.slideCount} 頁 · {revision.preview || "空白版本"}</p>
-                  </div>
-                  <button className="btn secondary small" onClick={() => restoreRevision(revision.id)}><RotateCcw size={14} />還原</button>
-                </article>
-              ))}
-            </div>
+        <Modal labelledBy="editor-revisions-heading" className="modal-wide" onDismiss={() => setShowRevisions(false)}>
+          <div className="modal-head"><h2 id="editor-revisions-heading">版本歷史</h2><button className="icon-btn" aria-label="關閉版本歷史" onClick={() => setShowRevisions(false)}><X size={18} /></button></div>
+          {revisionState && <p className={revisionState.includes("失敗") || revisionState.includes("無法") ? "error" : "muted"}>{revisionState}</p>}
+          {!revisionState && !revisions.length && <div className="empty compact">尚未建立版本快照。持續編輯一段時間後會自動保存。</div>}
+          <div className="revision-list">
+            {revisions.map((revision) => (
+              <article className="revision-item" key={revision.id}>
+                <div>
+                  <strong>{new Date(revision.createdAt).toLocaleString("zh-TW")}</strong>
+                  <p className="muted">{revision.slideCount} 頁 · {revision.preview || "空白版本"}</p>
+                </div>
+                {deck.canManage && <button className="btn secondary small" onClick={() => restoreRevision(revision.id)}><RotateCcw size={14} />還原</button>}
+              </article>
+            ))}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -30,7 +30,7 @@ SlideForge 是以 Next.js 全端建構的線上投影片平台，提供網頁原
 - **FR-VIEWER**：簡報提供唯讀渲染、上一頁/下一頁、鍵盤、全螢幕、頁碼與 Presenter Mode，並保留分享播放與頁面瀏覽稽核。
 - **FR-AUDIT**：ViewLog 記錄 user/deck/shareLink/slideOrder/ip/ua/time；Admin 全站查詢、User 自助查詢；單份簡報提供每日趨勢、唯一訪客、熱門投影片、可能流失頁與來源統計，並能依每組分享連結比較觀看次數、完成率與流失頁。
 - **FR-REVISION**：Markdown 簡報自動儲存前定期建立 `DeckRevision` 快照，保留最近版本並允許擁有者/Admin 還原。
-- **FR-EXPORT**：擁有者/Admin 可開啟列印最佳化的 PDF 匯出頁，將每張投影片以 16:9 橫向頁面列印或另存 PDF。
+- **FR-EXPORT**：擁有者、管理員及有編輯權限的協作者可開啟工作區的 PDF 匯出頁，將每張投影片以 16:9 橫向頁面列印或另存 PDF。
 - **FR-SHARE-LINK**：擁有者/Admin 可為簡報建立多組分享連結；每組連結可設定名稱、到期時間、分享密碼、是否允許 PDF 下載，並可撤銷。
 - **FR-COLLAB**：擁有者/Admin 可加入協作者，角色為 VIEWER、COMMENTER、EDITOR；EDITOR 可編輯內容，COMMENTER/EDITOR 可留言與解決留言。
 - **FR-DISCOVERY**：Deck 支援 `category` 與多個 Tag；首頁可依關鍵字、分類、標籤搜尋，作者頁展示公開簡報；登入者可收藏/取消收藏公開簡報。
@@ -53,7 +53,7 @@ Next.js 16（App Router）/ TypeScript / PostgreSQL / Prisma / Auth.js / Tailwin
 ## 7. 部署與 CI/CD
 
 - Docker / docker-compose（web + postgres + minio）。
-- 規劃 GitHub Actions：lint/test/gitleaks → build image → Trivy → push（Docker Hub/GHCR）。詳見設計文件 §13。
+- GitHub Actions 先執行 Oxlint、型別檢查、測試與 Gitleaks。容器建置後，Trivy 掃描通過的同一個映像才會發布至 Docker Hub 與 GHCR。詳見設計文件 §13。
 
 ## 8. 版本
 
@@ -65,6 +65,8 @@ Next.js 16（App Router）/ TypeScript / PostgreSQL / Prisma / Auth.js / Tailwin
 
 | 版本 | 日期 | 說明 |
 |------|------|------|
+| 2.6.6 | 2026-11-30 | 修正已登入帳號的權限更新、保護簡報封面及解鎖憑證。加入 Oxlint 檢查並用 Trivy 驗證容器後才發布。 |
+| 2.6.5 | 2026-11-30 | 更新網站依賴與容器套件，修補已知資安漏洞（#82）。 |
 | 2.6.4 | 2026-08-10 | 修補多項前端套件已知資安漏洞：`dompurify` `^3.4.12`→`^3.4.13`（#62）、`mermaid` `11.16.0`→`11.16.1`（安全性群組，#60）、其餘 minor/patch 相依套件批次升級（7 項，#63）；新增 `package.json` `overrides.nanoid` `^3.3.17`（由 `next`→`postcss` 間接引入，鎖定安裝版本 `3.3.16`→`3.3.18`），修補 `customAlphabet`／`customRandom` 於 `size=0` 時的無限迴圈 DoS 漏洞（`CVE-2026-67213`／`GHSA-2v37-7h3g-55p8`，#64）。GitHub Code scanning（Trivy container scan，`.github/workflows/trivy-sarif.yml`）alert #110 於 `main` 合併後重新掃描確認狀態轉為 `fixed`。 |
 | 2.6.3 | 2026-08-05 | 修正 `lib/pptx.ts` 的 `collectShapes()` 未處理 `mc:AlternateContent` 包住**整個形狀**（`p:sp`）的問題：實測 PowerPoint 檔案顯示，部分公式並非只把段落內的公式 run 包在 `mc:AlternateContent`（2.6.2 已處理），而是把整個文字方塊形狀包在 `<mc:AlternateContent><mc:Choice Requires="a14"><p:sp>…(含 OMML)…</p:sp></mc:Choice><mc:Fallback><p:sp>…(靜態圖片)…</p:sp></mc:Fallback></mc:AlternateContent>` 底下；原 `collectShapes()` 只認 `spTree` 直接子節點為 `p:sp`／`p:pic`／`p:graphicFrame`／`p:grpSp`，遇到 `mc:AlternateContent` 這種包裝直接跳過整個形狀，導致該公式與其版面內容一起從轉出的 Markdown 消失。修正後 `collectShapes()` 會鑽進 `mc:AlternateContent`，優先取 `mc:Choice`（含可編輯 OMML）分支收集形狀，沒有才退回 `mc:Fallback`（避免誤用備援圖片形狀）。`lib/pptx.test.ts` 新增端到端測試涵蓋整個 `p:sp` 被 `mc:AlternateContent` 包裝、且 `mc:Choice`/`mc:Fallback` 各自帶完整形狀的情境。 |
 | 2.6.2 | 2026-08-05 | 修正 `lib/pptx.ts` 的 PPTX 轉換無法處理 `mc:AlternateContent` 包裝的問題：PowerPoint 2013+ 實際會把方程式包在 `<mc:AlternateContent><mc:Choice Requires="a14"><a14:m>…</a14:m></mc:Choice><mc:Fallback>…</mc:Fallback></mc:AlternateContent>` 內，原 `renderParagraph()` 只認段落直接子節點 `a14:m`／`m:oMathPara`／`m:oMath`，包裝後的公式整段被略過；新增 `findMathInChild()` 往下穿透 `mc:AlternateContent`／`mc:Choice`／`mc:Fallback` 找 OMML，`renderMathElement()` 產出空字串（Choice 分支沒有可渲染公式）時退回 `mc:Fallback` 內的一般文字 run（`renderFallbackRuns()`），避免備援內容遺失。`lib/pptx.test.ts` 新增三組端到端測試：`mc:AlternateContent` 包裝公式轉為 LaTeX、無公式時退回備援文字、`m:oMathPara` 顯示方程式段落。 |

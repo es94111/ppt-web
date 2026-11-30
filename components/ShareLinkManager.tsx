@@ -1,5 +1,5 @@
 "use client";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink, Link2, Loader2, RotateCcw } from "lucide-react";
 
 type LinkAnalytics = { viewCount: number; uniqueVisitors: number; completionRate: number; dropOffSlide: number | null; dropOffCount: number; lastViewedAt: string | null };
@@ -7,13 +7,29 @@ type ShareLink = { id: string; token: string; label: string | null; allowDownloa
 
 export function ShareLinkManager({ deckId }: { deckId: string }) {
   const [links, setLinks] = useState<ShareLink[]>([]);
+  const [now, setNow] = useState(Date.now);
   const [message, setMessage] = useState("");
   const [creating, setCreating] = useState(false);
-  async function load() {
-    const response = await fetch(`/api/decks/${deckId}/share-links`);
-    if (response.ok) setLinks(await response.json());
-  }
-  useEffect(() => { void load(); }, []);
+  const hasExpiringLink = links.some((link) => !link.revokedAt && link.expiresAt && Date.parse(link.expiresAt) > now);
+  useEffect(() => {
+    if (!hasExpiringLink) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasExpiringLink]);
+  const load = useCallback((signal?: AbortSignal) => (
+    fetch(`/api/decks/${deckId}/share-links`, { signal }).then(async (response) => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!signal?.aborted) setLinks(data);
+    })
+  ), [deckId]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).catch(() => {
+      if (!controller.signal.aborted) setMessage("無法載入分享連結");
+    });
+    return () => controller.abort();
+  }, [load]);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (creating) return;
@@ -56,16 +72,16 @@ export function ShareLinkManager({ deckId }: { deckId: string }) {
   }
   return <div className="manager-stack">
     <form className="manager-form" onSubmit={create}>
-      <div className="field"><label>連結名稱</label><input className="input" name="label" maxLength={80} placeholder="例如：客戶提案" /></div>
-      <div className="field"><label>到期時間</label><input className="input" name="expiresAt" type="datetime-local" /></div>
-      <div className="field"><label>分享密碼</label><input className="input" name="password" type="password" minLength={10} autoComplete="new-password" placeholder="選填" /></div>
+      <div className="field"><label htmlFor="share-name">連結名稱</label><input id="share-name" className="input" name="label" maxLength={80} placeholder="例如：客戶提案" /></div>
+      <div className="field"><label htmlFor="share-expiry">到期時間</label><input id="share-expiry" className="input" name="expiresAt" type="datetime-local" /></div>
+      <div className="field"><label htmlFor="share-password">分享密碼</label><input id="share-password" className="input" name="password" type="password" minLength={10} autoComplete="new-password" placeholder="選填" /></div>
       <label className="check-row"><input name="allowDownload" type="checkbox" /> 允許下載 PDF</label>
       <button className="btn small" disabled={creating}>{creating ? <Loader2 size={15} className="spin" /> : <Link2 size={15} />}{creating ? "建立中…" : "建立分享連結"}</button>
       {message && <p className={message.includes("失敗") ? "error" : "muted"}>{message}</p>}
     </form>
     <div className="manager-list">
       {links.length ? links.map((link) => {
-        const active = !link.revokedAt && (!link.expiresAt || new Date(link.expiresAt).getTime() > Date.now());
+        const active = !link.revokedAt && (!link.expiresAt || new Date(link.expiresAt).getTime() > now);
         return <article className="manager-item" key={link.id}>
           <div><strong>{link.label || "未命名連結"}</strong><p className="muted">{active ? "有效" : "已失效"} · {link.hasPassword ? "有密碼" : "無密碼"} · {link.allowDownload ? "可下載" : "不可下載"}{link.expiresAt ? ` · 到期 ${new Date(link.expiresAt).toLocaleString("zh-TW")}` : ""}</p></div>
           <div className="share-metrics">

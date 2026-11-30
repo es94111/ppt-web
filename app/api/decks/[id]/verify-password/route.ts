@@ -15,6 +15,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!deck) return jsonError("找不到簡報", 404);
   if (!deck.passwordHash || !(await bcrypt.compare(parsed.data.password, deck.passwordHash))) return jsonError("密碼錯誤", 401);
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(`deck_access_${id}`, createDeckAccessToken(id), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: `/`, maxAge: 7200 });
+  response.cookies.set(`deck_access_${id}`, createDeckAccessToken(id, deck.passwordHash), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: `/`, maxAge: 7200 });
   return response;
 }

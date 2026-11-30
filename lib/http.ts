@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { createDeckAccessToken,extractClientIp,verifyDeckAccessToken } from "@/lib/security";
+import { canEditDeck, canWriteDecks, ownsDeck } from "@/lib/deck-access";
+import { extractClientIp, verifyDeckAccessToken } from "@/lib/security";
 
 export { createDeckAccessToken,verifyDeckAccessToken } from "@/lib/security";
 
@@ -20,15 +21,15 @@ export async function requireUser() {
 export async function getEditableDeck(deckId: string, user: { id: string; role: string }) {
   const deck = await db.deck.findUnique({ where: { id: deckId }, include: { collaborators: { where: { userId: user.id }, select: { role: true } } } });
   if (!deck) return { error: jsonError("找不到簡報", 404) };
-  const collaboratorRole = deck.collaborators[0]?.role;
-  if (user.role !== "ADMIN" && deck.ownerId !== user.id && collaboratorRole !== "EDITOR") return { error: jsonError("沒有權限", 403) };
+  if (!canEditDeck(user, deck, deck.collaborators[0]?.role)) return { error: jsonError("沒有權限", 403) };
   return { deck };
 }
 
-export async function getOwnedDeck(deckId: string, user: { id: string; role: string }) {
+export async function getManagedDeck(deckId: string, user: { id: string; role: string }) {
+  if (!canWriteDecks(user.role)) return { error: jsonError("沒有權限", 403) };
   const deck = await db.deck.findUnique({ where: { id: deckId } });
   if (!deck) return { error: jsonError("找不到簡報", 404) };
-  if (user.role !== "ADMIN" && deck.ownerId !== user.id) return { error: jsonError("沒有權限", 403) };
+  if (!ownsDeck(user, deck)) return { error: jsonError("沒有權限", 403) };
   return { deck };
 }
 
@@ -38,7 +39,7 @@ export async function getDeckCollaboration(deckId: string, user: { id: string; r
     include: { collaborators: { where: { userId: user.id }, select: { role: true } } },
   });
   if (!deck) return { error: jsonError("找不到簡報", 404) };
-  const owns = user.role === "ADMIN" || deck.ownerId === user.id;
+  const owns = ownsDeck(user, deck);
   return { deck, owns, role: owns ? "EDITOR" : deck.collaborators[0]?.role ?? null };
 }
 
@@ -46,7 +47,7 @@ export function canComment(role: string | null | undefined) {
   return role === "EDITOR" || role === "COMMENTER";
 }
 
-export function hasDeckCookie(request: NextRequest, deckId: string) {
+export function hasDeckCookie(request: NextRequest, deckId: string, passwordHash: string) {
   const token = request.cookies.get(`deck_access_${deckId}`)?.value;
-  return verifyDeckAccessToken(deckId, token);
+  return verifyDeckAccessToken(deckId, passwordHash, token);
 }

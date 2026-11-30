@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getEditableDeck, jsonError, requireUser } from "@/lib/http";
+import { getManagedDeck, jsonError, requireUser } from "@/lib/http";
 import { maybeCreateDeckRevision } from "@/lib/revisions";
 import { slideContentSchema } from "@/lib/schemas";
 import { joinSlidesToMarkdown, markdownToContent, parseMarkdownDeck } from "@/lib/slides";
@@ -11,7 +11,7 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ id: s
   const user = await requireUser();
   if (!user) return jsonError("請先登入", 401);
   const { id, revisionId } = await params;
-  const access = await getEditableDeck(id, user);
+  const access = await getManagedDeck(id, user);
   if (access.error) return access.error;
 
   const revision = await db.deckRevision.findFirst({ where: { id: revisionId, deckId: id } });

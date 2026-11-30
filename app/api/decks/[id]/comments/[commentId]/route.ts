@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canWriteDecks } from "@/lib/deck-access";
 import { db } from "@/lib/db";
 import { canComment, getDeckCollaboration, jsonError, requireUser } from "@/lib/http";
 import { commentResolveSchema } from "@/lib/schemas";
@@ -6,6 +7,7 @@ import { commentResolveSchema } from "@/lib/schemas";
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string; commentId: string }> }) {
   const user = await requireUser();
   if (!user) return jsonError("請先登入", 401);
+  if (!canWriteDecks(user.role)) return jsonError("沒有留言權限", 403);
   const { id, commentId } = await params;
   const access = await getDeckCollaboration(id, user);
   if (access.error) return access.error;

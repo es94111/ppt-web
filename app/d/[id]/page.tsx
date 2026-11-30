@@ -21,7 +21,7 @@ export default async function ViewPage({ params }: { params: Promise<{ id: strin
   if (deck.visibility === "AUTHENTICATED" && !session?.user) redirect(`/login?callbackUrl=${encodeURIComponent(`/d/${id}`)}`);
   // 公開簡報可額外設定密碼；擁有者與管理員可直接觀看。
   const accessToken = (await cookies()).get(`deck_access_${id}`)?.value;
-  if (deck.passwordHash && !owns && !verifyDeckAccessToken(id, accessToken)) return <main><DeckPassword deckId={id} title={deck.title} /></main>;
+  if (deck.passwordHash && !owns && !verifyDeckAccessToken(id, deck.passwordHash, accessToken)) return <main><DeckPassword deckId={id} title={deck.title} /></main>;
   // PUBLIC / UNLISTED 允許匿名；AUTHENTICATED 已在上方確認登入狀態。
   return <main><Viewer deckId={id} title={deck.title} exitHref={session?.user ? "/dashboard" : "/"} brandKit={brandKitFromDeck(deck)} slides={deck.slides.map((s) => ({ id: s.id, order: s.order, content: s.content, notes: s.notes }))} /></main>;
 }

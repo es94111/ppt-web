@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { canWriteDecks } from "@/lib/deck-access";
 import { jsonError, requireUser } from "@/lib/http";
 import { isPptxFile, parsePptxToSlides, uploadPublicObject } from "@/lib/pptx";
 import { slideContentSchema } from "@/lib/schemas";
@@ -15,7 +16,7 @@ const MAX_SLIDES = 500;
 export async function POST(request: NextRequest) {
   const user = await requireUser();
   if (!user) return jsonError("請先登入", 401);
-  if (!(["ADMIN", "USER"] as string[]).includes(user.role)) return jsonError("沒有上傳權限", 403);
+  if (!canWriteDecks(user.role)) return jsonError("沒有上傳權限", 403);
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");

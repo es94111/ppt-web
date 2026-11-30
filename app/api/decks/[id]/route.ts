@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { replaceDeckTags } from "@/lib/deck-tags";
-import { getDeckCollaboration, getOwnedDeck, hasDeckCookie, jsonError, requireUser } from "@/lib/http";
+import { canEditDeck, canManageDeck } from "@/lib/deck-access";
+import { getEditableDeck, getManagedDeck, hasDeckCookie, jsonError, requireUser } from "@/lib/http";
 import { deckUpdateSchema } from "@/lib/schemas";
 import { normalizeBrandKit } from "@/lib/brand";
 
@@ -17,9 +18,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // PUBLIC / UNLISTED 允許匿名；若有設定密碼，仍須先取得簡報憑證。
   if (deck.visibility === "PRIVATE" && !owns && !collaborates) return jsonError(user ? "沒有權限" : "請先登入", user ? 403 : 401);
   if (deck.visibility === "AUTHENTICATED" && !user) return jsonError("請先登入", 401);
-  if (deck.passwordHash && !owns && !hasDeckCookie(request, id)) return jsonError("需要簡報密碼", 403);
+  if (deck.passwordHash && !owns && !hasDeckCookie(request, id, deck.passwordHash)) return jsonError("需要簡報密碼", 403);
   const { passwordHash: _, ...safe } = deck;
-  const canEdit = !!user && (owns || deck.collaborators[0]?.role === "EDITOR") && (["ADMIN", "USER"] as string[]).includes(user.role);
+  const canEdit = !!user && canEditDeck(user, deck, deck.collaborators[0]?.role);
   return NextResponse.json({ ...safe, canEdit, tags: deck.tags.map((item) => item.tag.name) });
 }
 
@@ -27,15 +28,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const user = await requireUser();
   if (!user) return jsonError("請先登入", 401);
   const { id } = await params;
-  const access = await getDeckCollaboration(id, user);
+  const access = await getEditableDeck(id, user);
   if (access.error) return access.error;
-  if (!access.owns && access.role !== "EDITOR") return jsonError("沒有權限", 403);
   const parsed = deckUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("輸入資料不正確", 400, parsed.error.flatten());
   const { password, tags, visibility: rawVisibility, category, brand, ...rest } = parsed.data;
   const data: Prisma.DeckUpdateInput = { ...rest };
   // 可見性、密碼、分類屬於分享／管理設定，僅擁有者（或 Admin）可變更；EDITOR 協作者只能改內容欄位與標籤。
-  if (access.owns) {
+  if (canManageDeck(user, access.deck)) {
     const visibility = rawVisibility === "PASSWORD" ? "PUBLIC" : rawVisibility;
     const effectiveVisibility = visibility ?? (access.deck.visibility === "PASSWORD" ? "PUBLIC" : access.deck.visibility);
     data.visibility = visibility;
@@ -60,7 +60,7 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   const user = await requireUser();
   if (!user) return jsonError("請先登入", 401);
   const { id } = await params;
-  const access = await getOwnedDeck(id, user);
+  const access = await getManagedDeck(id, user);
   if (access.error) return access.error;
   await db.deck.delete({ where: { id } });
   return new NextResponse(null, { status: 204 });

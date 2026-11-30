@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { canManageDeck } from "@/lib/deck-access";
 import { getShareLinkAnalytics } from "@/lib/share-analytics";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function DeckLogsPage({ params, searchParams }: { params: P
   const { id } = await params;
   const deck = await db.deck.findUnique({ where: { id }, select: { id: true, title: true, ownerId: true, _count: { select: { slides: true } } } });
   if (!deck) notFound();
-  if (session.user.role !== "ADMIN" && deck.ownerId !== session.user.id) redirect("/dashboard");
+  if (!canManageDeck(session.user, deck)) redirect("/dashboard");
 
   const query = await searchParams;
   const page = Math.max(1, Number(query.page ?? 1));

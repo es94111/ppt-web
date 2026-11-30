@@ -22,6 +22,7 @@ export const SlideView = memo(function SlideView({ content, animate = false, bra
     "--deck-brand-font": fontFamily(brand.font),
   } as CSSProperties : undefined;
   const brandOverlay = branded ? <>
+    {/* oxlint-disable-next-line nextjs/no-img-element -- User-provided image URLs are loaded directly without a server-side proxy. */}
     {brand.logoUrl && <img className="slide-brand-logo" src={brand.logoUrl} alt={brand.name ? `${brand.name} logo` : "Logo"} draggable={false} />}
     {(brand.footer || brand.name) && <div className="slide-brand-footer"><span>{brand.footer || brand.name}</span></div>}
   </> : null;
@@ -33,6 +34,7 @@ export const SlideView = memo(function SlideView({ content, animate = false, bra
   if (c?.kind === "image") {
     return (
       <div className={`slide-surface slide-surface-image${branded ? " branded" : ""}${animate ? " slide-animate" : ""}`} style={brandStyle}>
+        {/* oxlint-disable-next-line nextjs/no-img-element -- Legacy slide images support raw URLs and data URIs. */}
         <img src={c.src} alt={c.alt ?? ""} draggable={false} />
         {brandOverlay}
       </div>

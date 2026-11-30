@@ -158,7 +158,7 @@ function firstHeading(text: string) {
 }
 
 function sentence(text: string, max: number) {
-  return text.replace(/[#>*`\-\[\]()]|\s+/g, " ").trim().slice(0, max);
+  return text.replace(/[#>*`\-[\]()]|\s+/g, " ").trim().slice(0, max);
 }
 
 function bullets(points: string[], fallback: string[]) {

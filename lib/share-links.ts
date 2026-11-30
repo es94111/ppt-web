@@ -17,10 +17,10 @@ export function shareAccessCookieName(token: string) {
   return `share_access_${token}`;
 }
 
-export function createShareAccessToken(token: string) {
-  return createDeckAccessToken(`share:${token}`);
+export function createShareAccessToken(token: string, passwordHash: string) {
+  return createDeckAccessToken(`share:${token}`, passwordHash);
 }
 
-export function verifyShareAccessToken(token: string, value?: string) {
-  return verifyDeckAccessToken(`share:${token}`, value);
+export function verifyShareAccessToken(token: string, passwordHash: string, value?: string) {
+  return verifyDeckAccessToken(`share:${token}`, passwordHash, value);
 }
